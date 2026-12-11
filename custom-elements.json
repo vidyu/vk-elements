@@ -1,0 +1,923 @@
+{
+  "schemaVersion": "1.0.0",
+  "readme": "",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/core/GlitchElement.js",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "REDUCED_MOTION",
+          "description": "Shared base for every periodically-bursting glitch element.\n\nThis class owns the *when*, never the *how*: the schedule, the environment\ngates (viewport, tab visibility, motion preference), attribute reflection and\nteardown. Subclasses contribute exactly one thing — how a burst is rendered —\nby implementing `_burst()`.\n\nThe split exists because the rendering strategies are legitimately different:\nan inline text run is cheapest as GPU-composited ghost layers, while a block\nsubtree can only be glitched by filtering its rendered pixels. Both, however,\nmust fire on the same schedule and stop under the same conditions.\n\nElements burst in sync groups: every element joins the group named by its\n`sync` attribute (default \"root\", so all glitch elements of a page burst\ntogether); `sync=\"random\"` keeps an own, independent random timer. A group runs one\ntimer while it has members and fires each member that may run at that\nmoment, all with the same burst length.\n\nThis module exports classes ONLY and has no side effects."
+        },
+        {
+          "kind": "variable",
+          "name": "DEFAULTS",
+          "type": {
+            "text": "object"
+          },
+          "default": "{ minGap: 7000, maxGap: 10000, minDuration: 260, maxDuration: 520, }"
+        },
+        {
+          "kind": "variable",
+          "name": "DEFAULT_GROUP",
+          "type": {
+            "text": "string"
+          },
+          "default": "'root'",
+          "description": "Group of elements without a `sync` attribute."
+        },
+        {
+          "kind": "variable",
+          "name": "RANDOM_SYNC",
+          "type": {
+            "text": "string"
+          },
+          "default": "'random'",
+          "description": "`sync` value for an element with its own, independent random timer."
+        },
+        {
+          "kind": "function",
+          "name": "randomBetween",
+          "parameters": [
+            {
+              "name": "min"
+            },
+            {
+              "name": "max"
+            }
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "numericAttribute",
+          "parameters": [
+            {
+              "name": "element",
+              "type": {
+                "text": "Element"
+              }
+            },
+            {
+              "name": "name",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "fallback",
+              "type": {
+                "text": "number"
+              }
+            }
+          ],
+          "description": "Reads a numeric attribute, falling back to `fallback` when absent or invalid.\nGuards against NaN so a typo cannot wedge the scheduler into an endless loop.",
+          "return": {
+            "type": {
+              "text": "number"
+            }
+          }
+        },
+        {
+          "kind": "class",
+          "description": "Abstract base class. Do not register it directly.",
+          "name": "GlitchElement",
+          "members": [
+            {
+              "kind": "field",
+              "name": "#schedule",
+              "privacy": "private",
+              "type": {
+                "text": "Schedule | null"
+              },
+              "default": "null",
+              "description": "The schedule this element is a member of."
+            },
+            {
+              "kind": "field",
+              "name": "#visibilityObserver",
+              "privacy": "private",
+              "type": {
+                "text": "IntersectionObserver | null"
+              },
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "#isIntersecting",
+              "privacy": "private",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Off-screen elements must not burn frames or fire while nobody looks."
+            },
+            {
+              "kind": "field",
+              "name": "sync",
+              "description": "Sync group name; `DEFAULT_GROUP` (\"root\") when the attribute is absent,\n`RANDOM_SYNC` (\"random\") for an own, independent timer."
+            },
+            {
+              "kind": "field",
+              "name": "auto",
+              "description": "\"off\": the element never bursts on its own; `glitch()` still works."
+            },
+            {
+              "kind": "field",
+              "name": "paused",
+              "description": "While true, no bursts at all; the group keeps its rhythm for the others."
+            },
+            {
+              "kind": "field",
+              "name": "minGap",
+              "description": "Milliseconds; lower bound of the idle gap between bursts."
+            },
+            {
+              "kind": "field",
+              "name": "maxGap",
+              "description": "Milliseconds; upper bound of the idle gap between bursts."
+            },
+            {
+              "kind": "field",
+              "name": "minDuration",
+              "description": "Milliseconds; lower bound of a single burst's length."
+            },
+            {
+              "kind": "field",
+              "name": "maxDuration",
+              "description": "Milliseconds; upper bound of a single burst's length."
+            },
+            {
+              "kind": "field",
+              "name": "nextBurstIn",
+              "description": "Milliseconds until the next scheduled burst of this element, or `null`\nwhen it would not fire then (auto off, paused, off screen, tab hidden, or\nreduced motion).",
+              "return": {
+                "type": {
+                  "text": "number | null"
+                }
+              },
+              "readonly": true
+            },
+            {
+              "kind": "method",
+              "name": "glitch",
+              "parameters": [
+                {
+                  "name": "{ duration }",
+                  "default": "{}"
+                },
+                {
+                  "name": "options",
+                  "optional": true,
+                  "type": {
+                    "text": "{ duration?: number }"
+                  }
+                }
+              ],
+              "description": "Fires one burst immediately, regardless of the schedule.\nDoes nothing under `prefers-reduced-motion` or while paused; resolves\nwhen the burst has finished or was cancelled.\n\nDeliberately not overridable: subclasses hook into `_burst()` instead, so\nthe guards and the events can never be skipped by accident.",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "_burst",
+              "parameters": [
+                {
+                  "name": "duration",
+                  "description": "Burst length in milliseconds.",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "description": "Renders one burst. MUST be implemented by subclasses.",
+              "privacy": "protected",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "_cancelBurst",
+              "description": "Aborts a burst in flight and restores the idle rendering. Called before\nevery new burst, on disconnect, when paused and when the motion\npreference changes.",
+              "privacy": "protected"
+            },
+            {
+              "kind": "method",
+              "name": "_connected",
+              "description": "Extra setup on connect, after the scheduler is armed.",
+              "privacy": "protected"
+            },
+            {
+              "kind": "method",
+              "name": "_disconnected",
+              "description": "Extra teardown on disconnect, after the scheduler is stopped.",
+              "privacy": "protected"
+            },
+            {
+              "kind": "field",
+              "name": "#handleMotionPreferenceChange",
+              "privacy": "private"
+            },
+            {
+              "kind": "field",
+              "name": "#fire",
+              "privacy": "private",
+              "description": "Called by the schedule at every tick: bursts if it may run right now."
+            },
+            {
+              "kind": "field",
+              "name": "#shouldRun",
+              "privacy": "private",
+              "description": "True when a scheduled burst would be both wanted and worth rendering right now.",
+              "readonly": true
+            },
+            {
+              "kind": "method",
+              "name": "#join",
+              "privacy": "private"
+            },
+            {
+              "kind": "method",
+              "name": "#leave",
+              "privacy": "private"
+            }
+          ],
+          "events": [
+            {
+              "name": "glitchstart",
+              "type": {
+                "text": "CustomEvent<{ duration: number }>"
+              },
+              "description": "Dispatched when a burst starts. Bubbles and composed."
+            },
+            {
+              "name": "glitchend",
+              "type": {
+                "text": "CustomEvent<{ duration: number }>"
+              },
+              "description": "Dispatched when a burst has ended or was cancelled. Bubbles and composed."
+            }
+          ],
+          "attributes": [
+            {
+              "name": "sync",
+              "type": {
+                "text": "string"
+              },
+              "description": "Sync group: elements of a group burst together on one rhythm. Default \"root\" (all elements of the page); \"random\": an own, independent random timer."
+            },
+            {
+              "name": "auto",
+              "type": {
+                "text": "\"on\" | \"off\""
+              },
+              "description": "\"off\": never bursts on its own (`glitch()` still works). Default \"on\"."
+            },
+            {
+              "name": "paused",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Temporarily no bursts: scheduled ones are skipped, a running one is cancelled, `glitch()` does nothing. The group keeps its rhythm."
+            },
+            {
+              "type": {
+                "text": "number"
+              },
+              "description": "Lower bound of the idle gap, in milliseconds.",
+              "name": "min-gap"
+            },
+            {
+              "type": {
+                "text": "number"
+              },
+              "description": "Upper bound of the idle gap, in milliseconds.",
+              "name": "max-gap"
+            },
+            {
+              "type": {
+                "text": "number"
+              },
+              "description": "Lower bound of one burst, in milliseconds.",
+              "name": "min-duration"
+            },
+            {
+              "type": {
+                "text": "number"
+              },
+              "description": "Upper bound of one burst, in milliseconds.",
+              "name": "max-duration"
+            }
+          ],
+          "superclass": {
+            "name": "HTMLElement"
+          },
+          "customElement": true
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "REDUCED_MOTION",
+          "declaration": {
+            "name": "REDUCED_MOTION",
+            "module": "src/core/GlitchElement.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "DEFAULTS",
+          "declaration": {
+            "name": "DEFAULTS",
+            "module": "src/core/GlitchElement.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "DEFAULT_GROUP",
+          "declaration": {
+            "name": "DEFAULT_GROUP",
+            "module": "src/core/GlitchElement.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "RANDOM_SYNC",
+          "declaration": {
+            "name": "RANDOM_SYNC",
+            "module": "src/core/GlitchElement.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "randomBetween",
+          "declaration": {
+            "name": "randomBetween",
+            "module": "src/core/GlitchElement.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "numericAttribute",
+          "declaration": {
+            "name": "numericAttribute",
+            "module": "src/core/GlitchElement.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "GlitchElement",
+          "declaration": {
+            "name": "GlitchElement",
+            "module": "src/core/GlitchElement.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "default",
+          "declaration": {
+            "name": "GlitchElement",
+            "module": "src/core/GlitchElement.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/glitch-text/GlitchText.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "An RGB-split \"broken screen\" text effect. Sits idle and typographically\ninvisible, then tears apart for a few hundred milliseconds every 7–10\nseconds — by default together with every other glitch element of the page.",
+          "name": "GlitchText",
+          "cssProperties": [
+            {
+              "description": "Colour of the first chroma ghost.",
+              "name": "--glitch-color-1",
+              "default": "#00eaff"
+            },
+            {
+              "description": "Colour of the second chroma ghost.",
+              "name": "--glitch-color-2",
+              "default": "#ff00c8"
+            },
+            {
+              "description": "Blend mode of both ghosts.",
+              "name": "--glitch-blend-mode",
+              "default": "screen"
+            }
+          ],
+          "cssParts": [
+            {
+              "description": "Both chroma layers.",
+              "name": "ghost"
+            },
+            {
+              "description": "The first chroma layer.",
+              "name": "ghost-a"
+            },
+            {
+              "description": "The second chroma layer.",
+              "name": "ghost-b"
+            }
+          ],
+          "slots": [
+            {
+              "description": "The text to glitch. Mirrored into the ghost layers automatically.",
+              "name": ""
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "#root",
+              "privacy": "private",
+              "type": {
+                "text": "ShadowRoot"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#ghostA",
+              "privacy": "private",
+              "type": {
+                "text": "HTMLElement"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#ghostB",
+              "privacy": "private",
+              "type": {
+                "text": "HTMLElement"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#slot",
+              "privacy": "private",
+              "type": {
+                "text": "HTMLSlotElement"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#animations",
+              "privacy": "private",
+              "type": {
+                "text": "Animation[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "#contentObserver",
+              "privacy": "private",
+              "type": {
+                "text": "MutationObserver | null"
+              },
+              "default": "null"
+            },
+            {
+              "kind": "method",
+              "name": "_burst",
+              "parameters": [
+                {
+                  "name": "duration",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "description": "Renders one burst as three GPU-composited animations: both chroma ghosts\nplus a stutter on the text itself.",
+              "privacy": "protected",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "_cancelBurst",
+              "description": "Aborts a burst in flight and restores the idle rendering. Called before\nevery new burst, on disconnect, when paused and when the motion\npreference changes.",
+              "privacy": "protected",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "_connected",
+              "description": "Extra setup on connect, after the scheduler is armed.",
+              "privacy": "protected",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "_disconnected",
+              "description": "Extra teardown on disconnect, after the scheduler is stopped.",
+              "privacy": "protected",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#syncGhosts",
+              "privacy": "private",
+              "description": "Mirrors the light-DOM text into every ghost layer.\nArrow-function field: it is used as an event listener, so it must stay\nbound to the instance and be removable by identity."
+            },
+            {
+              "kind": "method",
+              "name": "#hideGhosts",
+              "privacy": "private"
+            },
+            {
+              "kind": "method",
+              "name": "#cancelAnimations",
+              "privacy": "private"
+            },
+            {
+              "kind": "field",
+              "name": "adoptedStyleSheets",
+              "type": {
+                "text": "array"
+              },
+              "default": "[SHEET]"
+            },
+            {
+              "kind": "field",
+              "name": "#schedule",
+              "privacy": "private",
+              "type": {
+                "text": "Schedule | null"
+              },
+              "default": "null",
+              "description": "The schedule this element is a member of.",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#visibilityObserver",
+              "privacy": "private",
+              "type": {
+                "text": "IntersectionObserver | null"
+              },
+              "default": "null",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#isIntersecting",
+              "privacy": "private",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Off-screen elements must not burn frames or fire while nobody looks.",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "sync",
+              "description": "Sync group name; `DEFAULT_GROUP` (\"root\") when the attribute is absent,\n`RANDOM_SYNC` (\"random\") for an own, independent timer.",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "auto",
+              "description": "\"off\": the element never bursts on its own; `glitch()` still works.",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "paused",
+              "description": "While true, no bursts at all; the group keeps its rhythm for the others.",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "minGap",
+              "description": "Milliseconds; lower bound of the idle gap between bursts.",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "maxGap",
+              "description": "Milliseconds; upper bound of the idle gap between bursts.",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "minDuration",
+              "description": "Milliseconds; lower bound of a single burst's length.",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "maxDuration",
+              "description": "Milliseconds; upper bound of a single burst's length.",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "nextBurstIn",
+              "description": "Milliseconds until the next scheduled burst of this element, or `null`\nwhen it would not fire then (auto off, paused, off screen, tab hidden, or\nreduced motion).",
+              "return": {
+                "type": {
+                  "text": "number | null"
+                }
+              },
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "glitch",
+              "parameters": [
+                {
+                  "name": "{ duration }",
+                  "default": "{}"
+                },
+                {
+                  "name": "options",
+                  "optional": true,
+                  "type": {
+                    "text": "{ duration?: number }"
+                  }
+                }
+              ],
+              "description": "Fires one burst immediately, regardless of the schedule.\nDoes nothing under `prefers-reduced-motion` or while paused; resolves\nwhen the burst has finished or was cancelled.\n\nDeliberately not overridable: subclasses hook into `_burst()` instead, so\nthe guards and the events can never be skipped by accident.",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#handleMotionPreferenceChange",
+              "privacy": "private",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#fire",
+              "privacy": "private",
+              "description": "Called by the schedule at every tick: bursts if it may run right now.",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#shouldRun",
+              "privacy": "private",
+              "description": "True when a scheduled burst would be both wanted and worth rendering right now.",
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#join",
+              "privacy": "private",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#leave",
+              "privacy": "private",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            }
+          ],
+          "events": [
+            {
+              "name": "glitchstart",
+              "type": {
+                "text": "CustomEvent<{ duration: number }>"
+              },
+              "description": "Dispatched when a burst starts. Bubbles and composed.",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "name": "glitchend",
+              "type": {
+                "text": "CustomEvent<{ duration: number }>"
+              },
+              "description": "Dispatched when a burst has ended or was cancelled. Bubbles and composed.",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            }
+          ],
+          "attributes": [
+            {
+              "name": "sync",
+              "type": {
+                "text": "string"
+              },
+              "description": "Sync group (default \"root\": bursts with every other element of the page); \"random\": an own, independent timer.",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "name": "auto",
+              "type": {
+                "text": "\"on\" | \"off\""
+              },
+              "description": "\"off\": never bursts on its own; `glitch()` still works.",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "name": "paused",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Temporarily no bursts (a running one is cancelled); the group keeps its rhythm.",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "type": {
+                "text": "number"
+              },
+              "description": "Lower bound of the idle gap, in milliseconds.",
+              "name": "min-gap",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "type": {
+                "text": "number"
+              },
+              "description": "Upper bound of the idle gap, in milliseconds.",
+              "name": "max-gap",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "type": {
+                "text": "number"
+              },
+              "description": "Lower bound of one burst, in milliseconds.",
+              "name": "min-duration",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            },
+            {
+              "type": {
+                "text": "number"
+              },
+              "description": "Upper bound of one burst, in milliseconds.",
+              "name": "max-duration",
+              "inheritedFrom": {
+                "name": "GlitchElement",
+                "module": "src/core/GlitchElement.js"
+              }
+            }
+          ],
+          "superclass": {
+            "name": "GlitchElement",
+            "module": "/src/core/GlitchElement.js"
+          },
+          "summary": "Periodic glitch burst on a run of text.",
+          "tagName": "vk-glitch-text",
+          "customElement": true
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "GlitchText",
+          "declaration": {
+            "name": "GlitchText",
+            "module": "src/glitch-text/GlitchText.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "default",
+          "declaration": {
+            "name": "GlitchText",
+            "module": "src/glitch-text/GlitchText.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/glitch-text/vk-glitch-text.js",
+      "declarations": [],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "vk-glitch-text",
+          "declaration": {
+            "name": "GlitchText",
+            "module": "/src/glitch-text/GlitchText.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "GlitchText",
+          "declaration": {
+            "name": "GlitchText",
+            "module": "src/glitch-text/vk-glitch-text.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "default",
+          "declaration": {
+            "name": "GlitchText",
+            "module": "src/glitch-text/vk-glitch-text.js"
+          }
+        }
+      ]
+    }
+  ]
+}

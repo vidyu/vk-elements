@@ -1,0 +1,49 @@
+{
+  "name": "@vidyu/elements",
+  "version": "0.1.0",
+  "description": "A small library of dependency-free custom elements.",
+  "type": "module",
+  "license": "MIT",
+  "main": "./src/index.js",
+  "module": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "customElements": "custom-elements.json",
+  "sideEffects": [
+    "./src/index.js",
+    "./src/*/vk-*.js"
+  ],
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./glitch-text": {
+      "types": "./src/glitch-text/vk-glitch-text.d.ts",
+      "default": "./src/glitch-text/vk-glitch-text.js"
+    },
+    "./glitch-text/class": {
+      "types": "./src/glitch-text/GlitchText.d.ts",
+      "default": "./src/glitch-text/GlitchText.js"
+    },
+    "./custom-elements.json": "./custom-elements.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "custom-elements.json"
+  ],
+  "keywords": [
+    "web-components",
+    "custom-elements",
+    "glitch",
+    "text-effect",
+    "animation"
+  ],
+  "scripts": {
+    "analyze": "cem analyze",
+    "demo": "python3 -m http.server 8080"
+  },
+  "devDependencies": {
+    "@custom-elements-manifest/analyzer": "^0.10.4"
+  }
+}

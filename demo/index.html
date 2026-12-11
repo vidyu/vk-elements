@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>&lt;vk-glitch-text&gt; — Demo</title>
+<style>
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    color: #fff;
+    font-family: "Work Sans", system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+
+  .hero {
+    position: relative;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    padding: clamp(2rem, 7vw, 6rem);
+    overflow: hidden;
+  }
+
+  .hero__bg {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 20% 80%, #ffb26b 0%, transparent 55%),
+      radial-gradient(ellipse at 70% 30%, #f0a6d8 0%, transparent 60%),
+      linear-gradient(165deg, #8fb8e8 0%, #d9a6e0 40%, #ffc4a3 75%, #b9a7f0 100%);
+  }
+
+  .hero__scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+  }
+
+  .hero__content {
+    position: relative;
+    z-index: 5;
+    max-width: 62rem;
+  }
+
+  h1 {
+    margin: 0 0 1.5rem;
+    font-size: clamp(2rem, 6.5vw, 4.5rem);
+    font-weight: 800;
+    line-height: 1.06;
+    letter-spacing: -0.02em;
+    text-shadow: 0 2px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  .lead {
+    max-width: 46ch;
+    font-size: clamp(1rem, 2vw, 1.2rem);
+    line-height: 1.65;
+    color: rgba(255, 255, 255, 0.94);
+    text-shadow: 0 1px 14px rgba(0, 0, 0, 0.5);
+  }
+
+  .hud {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 50;
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    color: rgba(255, 255, 255, 0.75);
+    background: rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    padding: 0.5rem 0.6rem 0.5rem 0.85rem;
+    user-select: none;
+  }
+
+  .hud b { color: #00eaff; font-weight: 600; }
+
+  .hud button {
+    font: inherit;
+    color: #000;
+    background: #00eaff;
+    border: 0;
+    border-radius: 5px;
+    padding: 0.35rem 0.65rem;
+    cursor: pointer;
+  }
+</style>
+<script type="module" src="../src/glitch-text/vk-glitch-text.js"></script>
+</head>
+<body>
+
+  <section class="hero">
+    <div class="hero__bg" aria-hidden="true"></div>
+    <div class="hero__scrim" aria-hidden="true"></div>
+
+    <div class="hero__content">
+      <h1>Das Problem heißt '<vk-glitch-text id="headline">Big Tech</vk-glitch-text>'</h1>
+      <p class="lead">
+        Eine Handvoll Tech-<vk-glitch-text>Giganten</vk-glitch-text> kontrolliert heute unser
+        digitales Leben. Sie bestimmen die Regeln, handeln unkontrolliert mit unseren
+        Daten und heizen mit ihren Rechenzentren das Klima auf.
+      </p>
+
+        <vk-glitch-text>
+          <h1>Das Problem heißt 'Big Tech'</h1>
+          <p class="lead">
+            Eine Handvoll Tech-Giganten kontrolliert heute unser
+            digitales Leben. Sie bestimmen die Regeln, handeln unkontrolliert mit unseren
+            Daten und heizen mit ihren Rechenzentren das Klima auf.
+          </p>
+        </vk-glitch-text>
+    </div>
+  </section>
+
+  <div class="hud">
+    <span>nächster Burst in <b id="countdown">–</b></span>
+    <span>Bursts <b id="count">0</b></span>
+    <button id="fire" type="button">jetzt</button>
+  </div>
+
+<script type="module">
+  const count = document.getElementById('count');
+  const countdown = document.getElementById('countdown');
+  const headline = document.getElementById('headline');
+  let total = 0;
+
+  // Die Komponente meldet über `nextBurstIn`, wann der nächste Burst fällig ist.
+  const tick = () => {
+    const remaining = headline.nextBurstIn;
+    countdown.textContent = remaining === null ? 'pausiert' : (remaining / 1000).toFixed(1) + 's';
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+
+  // Das `glitchstart`-Event bubbelt und ist composed — daher auf document fangbar.
+  document.addEventListener('glitchstart', () => {
+    count.textContent = String(++total);
+  });
+
+  document.getElementById('fire').addEventListener('click', () => {
+    for (const element of document.querySelectorAll('vk-glitch-text')) {
+      // Versetzt: gleichzeitige Bursts wirken skriptgesteuert, versetzte wie kaputte Hardware.
+      setTimeout(() => element.glitch(), Math.random() * 180);
+    }
+  });
+</script>
+
+</body>
+</html>
