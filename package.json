@@ -4,6 +4,11 @@
   "description": "A small library of dependency-free custom elements.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vidyu/vk-elements.git"
+  },
+  "homepage": "https://github.com/vidyu/vk-elements#readme",
   "main": "./src/index.js",
   "module": "./src/index.js",
   "types": "./src/index.d.ts",
@@ -25,6 +30,14 @@
       "types": "./src/glitch-text/GlitchText.d.ts",
       "default": "./src/glitch-text/GlitchText.js"
     },
+    "./fold": {
+      "types": "./src/fold/vk-fold.d.ts",
+      "default": "./src/fold/vk-fold.js"
+    },
+    "./fold/class": {
+      "types": "./src/fold/Fold.d.ts",
+      "default": "./src/fold/Fold.js"
+    },
     "./custom-elements.json": "./custom-elements.json",
     "./package.json": "./package.json"
   },
@@ -37,7 +50,9 @@
     "custom-elements",
     "glitch",
     "text-effect",
-    "animation"
+    "animation",
+    "disclosure",
+    "accordion"
   ],
   "scripts": {
     "analyze": "cem analyze",

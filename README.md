@@ -8,14 +8,56 @@ or Astro.
 
 | Tag | Description |
 | --- | --- |
-| `<vk-glitch-text>` | An RGB-split "broken screen" text effect that fires every 7–10 seconds |
+| `<vk-glitch-text>` | An RGB-split "broken screen" text effect; by default all glitch elements of a page burst together every 7–10 seconds |
+| `<vk-fold>` | An animated, accessible disclosure (heading + body) with async lifecycle hooks |
+
+## Installation
+
+```sh
+npm i github:vidyu/vk-elements
+```
+
+Or copy `src/` into the project: the sources are plain ES modules.
+
+## Usage
+
+Without a bundler, load a module file with `<script type="module">`:
+
+```html
+<!-- every element -->
+<script type="module" src="/node_modules/@vidyu/elements/src/index.js"></script>
+
+<!-- or just one -->
+<script type="module" src="/node_modules/@vidyu/elements/src/fold/vk-fold.js"></script>
+```
+
+With a bundler, import by package path:
+
+```js
+import '@vidyu/elements';                                       // registers every element
+import '@vidyu/elements/glitch-text';                           // registers <vk-glitch-text>
+import '@vidyu/elements/fold';                                  // registers <vk-fold>
+import { GlitchText } from '@vidyu/elements/glitch-text/class'; // class only, no side effects
+import { Fold } from '@vidyu/elements/fold/class';              // class only, no side effects
+```
+
+The tag names are prefixed (`vk-`) because the custom element registry is
+global and a name can only be claimed once per page. The class-only entry
+points register nothing, so a project that already owns a tag name can claim
+its own:
+
+```js
+customElements.define('acme-glitch', class extends GlitchText {});
+```
 
 ---
 
 # `<vk-glitch-text>`
 
 The element sits idle and looks exactly like its surrounding text, then tears
-apart for a few hundred milliseconds every 7–10 seconds.
+apart for a few hundred milliseconds. By default it bursts every 7–10 seconds
+(`min-gap`/`max-gap`), together with every other glitch element of the page
+(one shared timer per [sync group](#sync-groups)).
 
 ```html
 <script type="module" src="src/glitch-text/vk-glitch-text.js"></script>
@@ -33,32 +75,6 @@ apart for a few hundred milliseconds every 7–10 seconds.
   automatically, so the effect can never desync from the visible content.
 - **Typographically invisible** — `font` and `color` are inherited, so the same
   markup drops into a display headline and into body copy unchanged.
-
-## Installation
-
-```sh
-npm i github:<user>/vk-elements
-```
-
-Or copy `src/` into the project.
-
-## Entry points
-
-The tag name is prefixed (`vk-`) because the custom element registry is global
-and a name can only be claimed once per page.
-
-```js
-import '@vidyu/elements';                       // registers every element
-import '@vidyu/elements/glitch-text';           // registers just this one
-import { GlitchText } from '@vidyu/elements/glitch-text/class';  // class only, no side effects
-```
-
-The third form registers nothing, so a project that already owns the tag name
-can claim its own:
-
-```js
-customElements.define('acme-glitch', class extends GlitchText {});
-```
 
 ## Attributes
 
@@ -149,15 +165,6 @@ element.addEventListener('glitchend', () => {});
 `glitchstart` and `glitchend` (also after a cancelled burst) bubble and are
 `composed`, so they can be caught on `document`.
 
-## Custom Elements Manifest
-
-`custom-elements.json` is generated from the JSDoc annotations and ships with
-the package. Editors pick it up for attribute and event autocomplete.
-
-```sh
-npm run analyze   # regenerate after changing the public API
-```
-
 ## Accessibility and performance
 
 - Both ghost layers are `aria-hidden` and `user-select: none`. Screen readers
@@ -176,12 +183,179 @@ npm run analyze   # regenerate after changing the public API
   In Chromium the gradient text itself may vanish for the length of a burst,
   because the animated layers break the text clip; only the ghosts show then.
 
+---
+
+# `<vk-fold>`
+
+An animated, reversible disclosure: a header with a toggle button and a body
+that folds away. Built on a real `<button>` inside or beside a real heading
+(the [APG disclosure pattern](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)),
+not on `<details>`/`<summary>`: Reader views (Safari, Firefox) drop a
+summary's heading and show a closed "Details" instead of the content.
+
+```html
+<script type="module" src="src/fold/vk-fold.js"></script>
+
+<vk-fold>
+  <header>
+    <h2>
+      <button type="button" aria-expanded="true" aria-controls="about-body">About</button>
+    </h2>
+  </header>
+  <div id="about-body">
+    <p>Everything that folds away.</p>
+  </div>
+</vk-fold>
+```
+
+## Markup
+
+- Two element children: the **header** (first) and the **body** (last). The
+  body's `id` is the toggle's `aria-controls`.
+- The toggle is the header's `button[aria-controls]`. Prefer it **inside the
+  heading**, wrapping the heading text: heading and button are announced once,
+  and the button is named by the text.
+- A button must not contain links, so when the heading holds **links**, put
+  the button beside the heading instead, with a neutral `aria-label` (the
+  state comes from `aria-expanded` alone) and `aria-describedby` pointing at
+  the heading:
+
+  ```html
+  <vk-fold>
+    <header>
+      <button type="button" aria-expanded="true" aria-controls="acme-body"
+              aria-label="Show details" aria-describedby="acme">▸</button>
+      <h3 id="acme"><a href="https://example.com">Acme Inc.</a>, 2020–2024</h3>
+    </header>
+    <div id="acme-body">…</div>
+  </vk-fold>
+  ```
+
+- Use `<header>` rather than a bare `<div>` for the header: Readability-based
+  Reader views drop a `<div>` whose only text sits in a heading.
+- A click anywhere in the header toggles, except on links, which navigate.
+  Enter and Space work because the toggle is a button.
+- Ship the markup **open** (no `hidden` on the body, `aria-expanded="true"`):
+  without JavaScript and in Reader views everything shows. To start closed,
+  call `fold.close({ animate: false })`, or put `hidden="until-found"` on the
+  body (the element reads its initial state from it).
+- Folds nest: a body may contain further `<vk-fold>`s.
+
+## Behaviour
+
+- The body's height and opacity animate, clipped vertically only, so content
+  hanging out to the side stays visible. Only the part on screen animates; the
+  rest opens or closes at once, unseen, so a tall body still visibly folds.
+- A click mid-way reverses from the current height.
+- A closed body gets `hidden="until-found"`: find in page and fragment
+  navigation still reach it, fire `beforematch`, and the fold opens instantly.
+  Browsers without `until-found` treat it as plain `hidden`.
+- The fold keeps the toggle's `aria-expanded` and its own `open` attribute in
+  sync.
+- `prefers-reduced-motion: reduce`: no animation; every sequence runs as if
+  `animate: false`.
+
+## Attributes
+
+| Attribute | Description |
+| --------- | ----------- |
+| `open`    | Set by the element while open or opening, removed while closing or closed. For styling only (e.g. a disclosure marker); change the state with `open()`/`close()`. |
+
+```css
+vk-fold[open] > header .marker { rotate: 90deg; }
+```
+
+## JavaScript API
+
+| Member | Description |
+| ------ | ----------- |
+| `open({ animate })` | Opens; resolves when the sequence has finished or was superseded. `animate` defaults to `true`. |
+| `close({ animate })` | Closes; same contract. |
+| `toggle({ animate })` | Reverses the last sequence, like a click on the header. |
+| `expanded` | The state the fold is in or heading to (read-only). |
+| `header`, `body` | The first and last element child (read-only). |
+| `beforeOpen`, `afterOpen`, `beforeClose`, `afterClose` | Lifecycle hooks, `null` by default (see below). |
+
+```js
+const fold = document.querySelector('vk-fold');
+
+await fold.close();                   // animated
+fold.open({ animate: false });        // instant
+fold.expanded;                        // true
+```
+
+## Lifecycle hooks and events
+
+A sequence (`open()`, `close()`, `toggle()`, a click) runs, in order:
+
+1. `beforeopen` / `beforeclose`
+2. the body animation
+3. `afteropen` / `afterclose`
+
+Each step is a `CustomEvent` (bubbles, composed) whose `detail` is
+`{ animate, signal }`. Listeners queue work with `event.waitUntil(work)` during
+dispatch; `work` is a promise or a function that receives the same context and
+may return a promise. Queued work runs in listener registration order, and the
+sequence waits for it before the next step. The hook properties
+(`fold.beforeClose = (context) => …`) are listeners too and share that order;
+they only see the fold's own events, while `addEventListener` listeners also
+see events bubbling up from nested folds (check `event.target`).
+
+```js
+fold.addEventListener('beforeclose', (event) => {
+  if (event.target !== fold) return;  // a nested fold's event
+  event.waitUntil(async ({ animate, signal }) => {
+    if (!animate) return;             // instant: finish synchronously
+    await someAnimation.finished;     // stop when `signal` aborts
+  });
+});
+
+fold.afterOpen = ({ animate }) => console.log('open', { animate });
+```
+
+- A newer sequence aborts the running one (`signal`): stop and leave the state
+  as it is on screen; the next sequence continues from there.
+- With `animate: false` (and under reduced motion) handlers must finish
+  synchronously, so the whole sequence does too.
+- `waitUntil()` outside the dispatch throws an `InvalidStateError`.
+- A fold revealed by the browser (find in page, fragment) runs an instant
+  `open()`, so hooks still restore their state.
+
+## CSS custom properties
+
+| Property          | Default | Description                         |
+| ----------------- | ------- | ----------------------------------- |
+| `--fold-duration` | `250ms` | Length of the body animation (`<time>`) |
+
+`vk-fold.js` registers `--fold-duration` as a non-inherited `<time>`, so a
+fold's duration never leaks into the folds nested in it. With the class-only
+entry point, register it yourself (`@property`) if you need that.
+
+`Fold.js` also exports `cssTime(element, property, fallback)`, which reads a
+`<time>` custom property in milliseconds, and `DEFAULT_DURATION`.
+
+---
+
+# Development
+
+## Custom Elements Manifest
+
+`custom-elements.json` is generated from the JSDoc annotations and ships with
+the package. Editors pick it up for attribute and event autocomplete.
+
+```sh
+npm run analyze   # regenerate after changing the public API
+```
+
 ## Demo
 
 ```sh
 npm run demo   # http://localhost:8080/demo/
 ```
 
-## License
+Any static server works. Opening `demo/index.html` straight from disk does not:
+Chromium and WebKit refuse to load module scripts from `file://` URLs.
+
+# License
 
 MIT

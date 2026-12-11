@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>&lt;vk-glitch-text&gt; — Demo</title>
+<title>@vidyu/elements — Demo</title>
 <style>
   * { box-sizing: border-box; }
 
@@ -93,8 +93,88 @@
     padding: 0.35rem 0.65rem;
     cursor: pointer;
   }
+
+  /* ------------------------------------------------------------ vk-fold -- */
+
+  .folds {
+    min-height: 100vh;
+    padding: clamp(2rem, 7vw, 6rem);
+    background: #14121c;
+    color: rgba(255, 255, 255, 0.9);
+    line-height: 1.6;
+  }
+
+  .folds > * { max-width: 46rem; }
+
+  .folds h2, .folds h3 { margin: 0; line-height: 1.3; }
+  .folds h2 { font-size: 1.6rem; }
+  .folds h3 { font-size: 1.15rem; }
+  .folds a { color: #00eaff; }
+
+  vk-fold { margin-block: 1.25rem; }
+  vk-fold vk-fold { margin-inline-start: 1.5rem; }
+
+  /* The toggle looks like the heading it sits in. */
+  .toggle {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.5em;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: start;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .toggle:focus-visible { outline: 2px solid #00eaff; outline-offset: 4px; }
+
+  .marker {
+    display: inline-block;
+    transition: rotate 250ms ease;
+  }
+
+  vk-fold[open] > header .marker { rotate: 90deg; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .marker { transition: none; }
+  }
+
+  /* Sibling variant: the button beside a heading that holds a link. */
+  .row {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5em;
+    cursor: pointer;
+  }
+
+  .row .aside { margin-inline-start: auto; color: rgba(255, 255, 255, 0.55); }
+
+  .slow { --fold-duration: 600ms; }
+
+  .controls { display: flex; gap: 0.5rem; margin-block: 1.5rem; }
+
+  .controls button {
+    font: inherit;
+    color: #000;
+    background: #00eaff;
+    border: 0;
+    border-radius: 5px;
+    padding: 0.35rem 0.75rem;
+    cursor: pointer;
+  }
+
+  #log {
+    display: block;
+    min-height: 1.6em;
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 0.8rem;
+    color: rgba(255, 255, 255, 0.6);
+  }
 </style>
 <script type="module" src="../src/glitch-text/vk-glitch-text.js"></script>
+<script type="module" src="../src/fold/vk-fold.js"></script>
 </head>
 <body>
 
@@ -119,6 +199,100 @@
           </p>
         </vk-glitch-text>
     </div>
+  </section>
+
+  <section class="folds" lang="en" aria-labelledby="folds-title">
+    <h1 id="folds-title">&lt;vk-fold&gt;</h1>
+    <p>
+      Click a heading (or focus its button and press Enter or Space). The markup
+      ships open: without JavaScript everything shows. Closed bodies are
+      <code>hidden="until-found"</code>, so find in page still reaches them
+      (try searching for “pineapple”).
+    </p>
+
+    <div class="controls">
+      <button type="button" id="open-all">open all</button>
+      <button type="button" id="close-all">close all</button>
+    </div>
+    <output id="log" aria-live="off"></output>
+
+    <!-- Button inside the heading (APG disclosure): announced once, named by the heading text. -->
+    <vk-fold id="about">
+      <header>
+        <h2>
+          <button type="button" class="toggle" aria-expanded="true" aria-controls="about-body">
+            <span class="marker" aria-hidden="true">›</span>About
+          </button>
+        </h2>
+      </header>
+      <div id="about-body">
+        <p>
+          A header with a toggle button and a body that folds away. The body's
+          height and opacity animate; a click mid-way reverses from where it is.
+        </p>
+
+        <!-- Nested fold, slower: --fold-duration does not inherit into nested folds. -->
+        <vk-fold class="slow">
+          <header>
+            <h3>
+              <button type="button" class="toggle" aria-expanded="true" aria-controls="nested-body">
+                <span class="marker" aria-hidden="true">›</span>A nested fold (600ms)
+              </button>
+            </h3>
+          </header>
+          <div id="nested-body">
+            <p>Folds nest. This one is slower; its parent keeps the default 250ms.</p>
+            <p>Hidden until found: pineapple.</p>
+          </div>
+        </vk-fold>
+      </div>
+    </vk-fold>
+
+    <!-- Button beside the heading: the heading holds a link, which a button must not contain. -->
+    <vk-fold id="work">
+      <header>
+        <h2>
+          <button type="button" class="toggle" aria-expanded="true" aria-controls="work-body">
+            <span class="marker" aria-hidden="true">›</span>Work
+          </button>
+        </h2>
+      </header>
+      <div id="work-body">
+        <vk-fold>
+          <header class="row">
+            <button type="button" class="toggle" aria-expanded="true" aria-controls="acme-body"
+                    aria-label="Show details" aria-describedby="acme">
+              <span class="marker" aria-hidden="true">›</span>
+            </button>
+            <h3 id="acme"><a href="https://example.com">Acme Inc.</a></h3>
+            <span class="aside">2020–2024</span>
+          </header>
+          <div id="acme-body">
+            <p>
+              A click anywhere in the row toggles, except on the link, which
+              navigates.
+            </p>
+          </div>
+        </vk-fold>
+
+        <vk-fold>
+          <header class="row">
+            <button type="button" class="toggle" aria-expanded="true" aria-controls="initech-body"
+                    aria-label="Show details" aria-describedby="initech">
+              <span class="marker" aria-hidden="true">›</span>
+            </button>
+            <h3 id="initech"><a href="https://example.org">Initech</a></h3>
+            <span class="aside">2016–2020</span>
+          </header>
+          <div id="initech-body">
+            <p>
+              The button's name stays “Show details”; its state comes from
+              <code>aria-expanded</code> alone.
+            </p>
+          </div>
+        </vk-fold>
+      </div>
+    </vk-fold>
   </section>
 
   <div class="hud">
@@ -151,6 +325,22 @@
       // Versetzt: gleichzeitige Bursts wirken skriptgesteuert, versetzte wie kaputte Hardware.
       setTimeout(() => element.glitch(), Math.random() * 180);
     }
+  });
+
+  // <vk-fold>: Lifecycle-Events bubbeln; `event.target` ist die Fold, die sich bewegt.
+  const log = document.getElementById('log');
+  for (const type of ['beforeopen', 'afteropen', 'beforeclose', 'afterclose']) {
+    document.addEventListener(type, (event) => {
+      log.textContent = `${type} · #${event.target.body.id} · animate: ${event.detail.animate}`;
+    });
+  }
+
+  const folds = () => document.querySelectorAll('vk-fold');
+  document.getElementById('open-all').addEventListener('click', () => {
+    for (const fold of folds()) fold.open();
+  });
+  document.getElementById('close-all').addEventListener('click', () => {
+    for (const fold of folds()) fold.close();
   });
 </script>
 

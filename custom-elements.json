@@ -391,6 +391,485 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/fold/Fold.js",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "REDUCED_MOTION",
+          "description": "The Fold class — an animated, reversible disclosure (a header with a\ntoggle button, and a body) with async lifecycle hooks.\n\nThis module exports the class ONLY and has no side effects. For the\nready-made element (and its `--fold-duration` property registration),\nimport `./vk-fold.js` instead."
+        },
+        {
+          "kind": "variable",
+          "name": "DEFAULT_DURATION",
+          "type": {
+            "text": "number"
+          },
+          "default": "250",
+          "description": "Fallback when `--fold-duration` is absent or invalid, in milliseconds."
+        },
+        {
+          "kind": "function",
+          "name": "cssTime",
+          "parameters": [
+            {
+              "name": "element",
+              "type": {
+                "text": "Element"
+              }
+            },
+            {
+              "name": "property",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "fallback",
+              "type": {
+                "text": "number"
+              }
+            }
+          ],
+          "description": "Reads a `<time>` custom property (\"250ms\", \"0.25s\") of `element`, in\nmilliseconds; `fallback` when absent or invalid.",
+          "return": {
+            "type": {
+              "text": "number"
+            }
+          }
+        },
+        {
+          "kind": "class",
+          "description": "Two element children: the header (first) and the body (last). The header's\n`button[aria-controls]` is the disclosure toggle (Enter/Space by being a\nbutton); the fold keeps its `aria-expanded` in sync. A click anywhere in the\nheader toggles, except on links, which navigate. Headings stay real\nelements in the header (the button inside the heading, APG disclosure, or\nbeside it when the heading holds links), so they keep their role and\nReader views see them. The body's height and opacity animate (clipped\nvertically only, so content hanging out to the side stays visible). Only\nthe part on screen animates; the rest opens or closes at once, unseen. A\nclick mid-way reverses from the current height; a closing body gets\n`hidden=\"until-found\"` when its height reaches 0, so find in page still\nreaches it. Markup starts open (no `hidden`): without the script, and in\nReader views, everything shows.\n\nA sequence (`open()`, `close()`, `toggle()`, a click) runs its lifecycle\nhandlers in registration order, then the body, then the after-handlers. A\nproperty hook and `addEventListener` listeners share that order; listeners\ncan defer work with `event.waitUntil(hook)`. The hook gets `{ animate,\nsignal }`; a new sequence aborts the running one, so hooks must stop and\nleave the on-screen state as-is. With `animate: false` (and under reduced\nmotion), handlers must finish synchronously so the whole sequence does too.\nRevealed by the browser (find in page, fragment: `beforematch`), the fold\nruns an instant `open()` so its hooks still restore their state.",
+          "name": "Fold",
+          "cssProperties": [
+            {
+              "description": "Length of the body animation (`<time>`, default 250ms).",
+              "name": "--fold-duration"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "#hooks",
+              "privacy": "private",
+              "default": "new Map()",
+              "type": {
+                "text": "Map<string, { hook: FoldHook, listener: (event: FoldHookEvent) => void }>"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "beforeOpen"
+            },
+            {
+              "kind": "field",
+              "name": "afterOpen"
+            },
+            {
+              "kind": "field",
+              "name": "beforeClose"
+            },
+            {
+              "kind": "field",
+              "name": "afterClose"
+            },
+            {
+              "kind": "field",
+              "name": "#target",
+              "privacy": "private",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Direction of the last sequence (what a click toggles away from)."
+            },
+            {
+              "kind": "field",
+              "name": "#run",
+              "privacy": "private",
+              "type": {
+                "text": "AbortController | null"
+              },
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "#animation",
+              "privacy": "private",
+              "type": {
+                "text": "Animation | null"
+              },
+              "default": "null",
+              "description": "The body's running height/opacity animation."
+            },
+            {
+              "kind": "field",
+              "name": "#opening",
+              "privacy": "private",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Direction of `#animation`."
+            },
+            {
+              "kind": "field",
+              "name": "header",
+              "description": "The header: first element child, holding the toggle button and the heading.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "body",
+              "description": "The body: last element child, the part that folds.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "expanded",
+              "description": "True after `open()` (or a click opening it), false after `close()`: the state it is in or heading to.",
+              "readonly": true
+            },
+            {
+              "kind": "method",
+              "name": "open",
+              "parameters": [
+                {
+                  "name": "options",
+                  "optional": true,
+                  "type": {
+                    "text": "{ animate?: boolean }"
+                  }
+                }
+              ],
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "close",
+              "parameters": [
+                {
+                  "name": "options",
+                  "optional": true,
+                  "type": {
+                    "text": "{ animate?: boolean }"
+                  }
+                }
+              ],
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "toggle",
+              "parameters": [
+                {
+                  "name": "options",
+                  "optional": true,
+                  "type": {
+                    "text": "{ animate?: boolean }"
+                  }
+                }
+              ],
+              "description": "Reverses the last sequence (a click does the same).",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              }
+            },
+            {
+              "kind": "field",
+              "name": "#handleClick",
+              "privacy": "private"
+            },
+            {
+              "kind": "field",
+              "name": "#handleMatch",
+              "privacy": "private",
+              "description": "The browser is about to reveal the closed body (find in page, fragment)."
+            },
+            {
+              "kind": "method",
+              "name": "#reflect",
+              "privacy": "private",
+              "parameters": [
+                {
+                  "name": "open",
+                  "type": {
+                    "text": "boolean"
+                  }
+                }
+              ],
+              "description": "`open` attribute and the toggle's `aria-expanded`."
+            },
+            {
+              "kind": "method",
+              "name": "#show",
+              "privacy": "private",
+              "parameters": [
+                {
+                  "name": "open",
+                  "type": {
+                    "text": "boolean"
+                  }
+                }
+              ],
+              "description": "Shows the body, or hides it until found."
+            },
+            {
+              "kind": "method",
+              "name": "#getHook",
+              "privacy": "private",
+              "parameters": [
+                {
+                  "name": "name",
+                  "type": {
+                    "text": "'beforeopen' | 'afteropen' | 'beforeclose' | 'afterclose'"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "#setHook",
+              "privacy": "private",
+              "parameters": [
+                {
+                  "name": "name",
+                  "type": {
+                    "text": "'beforeopen' | 'afteropen' | 'beforeclose' | 'afterclose'"
+                  }
+                },
+                {
+                  "name": "hook",
+                  "type": {
+                    "text": "FoldHook | null"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "#sequence",
+              "privacy": "private",
+              "parameters": [
+                {
+                  "name": "open",
+                  "type": {
+                    "text": "boolean"
+                  }
+                },
+                {
+                  "name": "{ animate = true }",
+                  "default": "{}"
+                },
+                {
+                  "name": "options",
+                  "optional": true,
+                  "type": {
+                    "text": "{ animate?: boolean }"
+                  }
+                }
+              ],
+              "description": "Runs the hooks and the body animation in order, synchronously as long as\nno step returns a promise.",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "#hook",
+              "privacy": "private",
+              "parameters": [
+                {
+                  "name": "name",
+                  "description": "The hook, dispatched as its lowercase event.",
+                  "type": {
+                    "text": "'beforeOpen' | 'afterOpen' | 'beforeClose' | 'afterClose'"
+                  }
+                },
+                {
+                  "name": "context",
+                  "type": {
+                    "text": "FoldHookContext"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "#animateBody",
+              "privacy": "private",
+              "parameters": [
+                {
+                  "name": "open",
+                  "type": {
+                    "text": "boolean"
+                  }
+                },
+                {
+                  "name": "animate",
+                  "type": {
+                    "text": "boolean"
+                  }
+                }
+              ],
+              "description": "The body's height and opacity, from where they are now.",
+              "return": {
+                "type": {
+                  "text": "Promise<void> | undefined"
+                }
+              }
+            },
+            {
+              "kind": "field",
+              "name": "innerHTML",
+              "type": {
+                "text": "string"
+              },
+              "default": "'<slot></slot>'"
+            },
+            {
+              "kind": "field",
+              "name": "adoptedStyleSheets",
+              "type": {
+                "text": "array"
+              },
+              "default": "[SHEET]"
+            }
+          ],
+          "events": [
+            {
+              "type": {
+                "text": "FoldHookEvent"
+              },
+              "description": "Before the body opens (runs `beforeOpen`). Bubbles, composed.",
+              "name": "beforeopen"
+            },
+            {
+              "type": {
+                "text": "FoldHookEvent"
+              },
+              "description": "After the body has opened (runs `afterOpen`). Bubbles, composed.",
+              "name": "afteropen"
+            },
+            {
+              "type": {
+                "text": "FoldHookEvent"
+              },
+              "description": "Before the body closes (runs `beforeClose`). Bubbles, composed.",
+              "name": "beforeclose"
+            },
+            {
+              "type": {
+                "text": "FoldHookEvent"
+              },
+              "description": "After the body has closed (runs `afterClose`). Bubbles, composed.",
+              "name": "afterclose"
+            }
+          ],
+          "attributes": [
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Reflects the body: set while open or opening, removed while closing or closed. For styling (e.g. a disclosure marker). The toggle's `aria-expanded` follows it.",
+              "name": "open"
+            }
+          ],
+          "superclass": {
+            "name": "HTMLElement"
+          },
+          "tagName": "vk-fold",
+          "customElement": true
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "REDUCED_MOTION",
+          "declaration": {
+            "name": "REDUCED_MOTION",
+            "module": "src/fold/Fold.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "DEFAULT_DURATION",
+          "declaration": {
+            "name": "DEFAULT_DURATION",
+            "module": "src/fold/Fold.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "cssTime",
+          "declaration": {
+            "name": "cssTime",
+            "module": "src/fold/Fold.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "Fold",
+          "declaration": {
+            "name": "Fold",
+            "module": "src/fold/Fold.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "default",
+          "declaration": {
+            "name": "Fold",
+            "module": "src/fold/Fold.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/fold/vk-fold.js",
+      "declarations": [],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "vk-fold",
+          "declaration": {
+            "name": "Fold",
+            "module": "/src/fold/Fold.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "Fold",
+          "declaration": {
+            "name": "Fold",
+            "module": "src/fold/vk-fold.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "default",
+          "declaration": {
+            "name": "Fold",
+            "module": "src/fold/vk-fold.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/glitch-text/GlitchText.js",
       "declarations": [
         {
