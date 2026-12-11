@@ -1,5 +1,5 @@
 {
-  "name": "@vidyu/elements",
+  "name": "@dev-vidyu/elements",
   "version": "0.1.0",
   "description": "A small library of dependency-free custom elements.",
   "type": "module",

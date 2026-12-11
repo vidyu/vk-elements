@@ -2,7 +2,7 @@
  * Barrel entry point: registers every element in the library.
  *
  * Import a single element's module directly
- * (`@vidyu/elements/glitch-text`, `@vidyu/elements/fold`) when you only need
+ * (`@dev-vidyu/elements/glitch-text`, `@dev-vidyu/elements/fold`) when you only need
  * one — this barrel pulls in all of them.
  *
  * @license MIT

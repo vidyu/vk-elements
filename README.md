@@ -1,4 +1,4 @@
-# @vidyu/elements
+# @dev-vidyu/elements
 
 A small library of dependency-free custom elements. No build step, no runtime
 dependencies; every element works in plain HTML as well as React, Vue, Svelte
@@ -14,7 +14,7 @@ or Astro.
 ## Installation
 
 ```sh
-npm i github:vidyu/vk-elements
+npm i @dev-vidyu/elements
 ```
 
 Or copy `src/` into the project: the sources are plain ES modules.
@@ -25,20 +25,20 @@ Without a bundler, load a module file with `<script type="module">`:
 
 ```html
 <!-- every element -->
-<script type="module" src="/node_modules/@vidyu/elements/src/index.js"></script>
+<script type="module" src="/node_modules/@dev-vidyu/elements/src/index.js"></script>
 
 <!-- or just one -->
-<script type="module" src="/node_modules/@vidyu/elements/src/fold/vk-fold.js"></script>
+<script type="module" src="/node_modules/@dev-vidyu/elements/src/fold/vk-fold.js"></script>
 ```
 
 With a bundler, import by package path:
 
 ```js
-import '@vidyu/elements';                                       // registers every element
-import '@vidyu/elements/glitch-text';                           // registers <vk-glitch-text>
-import '@vidyu/elements/fold';                                  // registers <vk-fold>
-import { GlitchText } from '@vidyu/elements/glitch-text/class'; // class only, no side effects
-import { Fold } from '@vidyu/elements/fold/class';              // class only, no side effects
+import '@dev-vidyu/elements';                                       // registers every element
+import '@dev-vidyu/elements/glitch-text';                           // registers <vk-glitch-text>
+import '@dev-vidyu/elements/fold';                                  // registers <vk-fold>
+import { GlitchText } from '@dev-vidyu/elements/glitch-text/class'; // class only, no side effects
+import { Fold } from '@dev-vidyu/elements/fold/class';              // class only, no side effects
 ```
 
 The tag names are prefixed (`vk-`) because the custom element registry is
